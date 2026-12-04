@@ -25,7 +25,7 @@ jobs:
           cache: npm
       - run: npm ci
       - run: npm run build:pages
-      - name: Check the export matches the domain it is served from
+      - name: Check the export is built for the public/CNAME domain
         run: |
           if [ -f public/CNAME ] && ! grep -q 'href="/_next/static' out/index.html; then
             echo "public/CNAME declares a custom domain, but out/index.html still uses a base path." >&2
@@ -47,3 +47,21 @@ jobs:
     steps:
       - id: deployment
         uses: actions/deploy-pages@v4
+      - name: Smoke-check the deployed site
+        env:
+          PAGE_URL: ${{ steps.deployment.outputs.page_url }}
+        run: |
+          base="${PAGE_URL%/}"
+          for attempt in $(seq 1 10); do
+            if curl -fsS --max-time 20 "$base/?deploy=$GITHUB_SHA" -o /tmp/index.html \
+              && grep -q 'href="/_next/static' /tmp/index.html; then
+              asset=$(grep -o 'href="/_next/static[^"]*' /tmp/index.html | head -1 | cut -d'"' -f2)
+              if curl -fsS --max-time 20 "$base$asset" -o /dev/null; then
+                echo "$base serves the export from its root."
+                exit 0
+              fi
+            fi
+            sleep 6
+          done
+          echo "$base did not answer with the freshly deployed export." >&2
+          exit 1
