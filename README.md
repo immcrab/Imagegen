@@ -28,3 +28,6 @@ npm run build:pages  # output: out/
 ```
 
 The base path is derived from the repository name, or set `PAGES_BASE_PATH` to override it.
+
+`npm start` only serves a regular `npm run build`; after `build:pages` the export in `out/`
+is served by any static file server instead.

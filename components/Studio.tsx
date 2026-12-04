@@ -266,7 +266,9 @@ export default function Studio() {
 
   const download = () => {
     if (!result) return;
-    void downloadDataUrl(result.src, `${slugify(result.prompt)}-${result.seed}.jpg`);
+    const mime = /^data:([^;]+)/.exec(result.src)?.[1] ?? "image/jpeg";
+    const ext = mime === "image/png" ? "png" : mime === "image/webp" ? "webp" : "jpg";
+    void downloadDataUrl(result.src, `${slugify(result.prompt)}-${result.seed}.${ext}`);
   };
 
   return (
