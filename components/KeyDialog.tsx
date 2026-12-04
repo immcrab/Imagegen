@@ -110,7 +110,7 @@ export default function KeyDialog({ open, value, onClose, onSave, onRemove }: Pr
         </div>
 
         <p className="fine center">
-          Stored in this browser only and forwarded with your render requests. The server never saves it.
+          Stored in this browser only and sent straight to Pollinations with each render. Nothing is saved elsewhere.
         </p>
       </div>
     </div>

@@ -104,3 +104,4 @@ export function closestAspect(width: number, height: number): AspectId {
 }
 
 export const KEY_STORAGE = "lumen.pollinations.key";
+export const COOLDOWN_STORAGE = "lumen.cooldown";

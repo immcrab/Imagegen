@@ -6,7 +6,7 @@ import KeyDialog from "./KeyDialog";
 import Stage from "./Stage";
 import { KeyIcon } from "./icons";
 import { prepareImage, downloadDataUrl, slugify } from "@/lib/client-images";
-import { closestAspect, KEY_STORAGE } from "@/lib/presets";
+import { closestAspect, COOLDOWN_STORAGE, KEY_STORAGE } from "@/lib/presets";
 import { streamRender } from "@/lib/run";
 import type {
   AspectId,
@@ -25,6 +25,14 @@ function newId(): string {
 
 function randomSeed(): number {
   return Math.floor(Math.random() * 900000) + 1000;
+}
+
+function clearStoredCooldown() {
+  try {
+    window.localStorage.removeItem(COOLDOWN_STORAGE);
+  } catch {
+    /* storage may be blocked */
+  }
 }
 
 export default function Studio() {
@@ -63,6 +71,19 @@ export default function Studio() {
   }, []);
 
   useEffect(() => {
+    try {
+      const raw = window.localStorage.getItem(COOLDOWN_STORAGE);
+      if (!raw) return;
+      const until = Number((JSON.parse(raw) as { until?: number }).until ?? 0);
+      const left = Math.ceil((until - Date.now()) / 1000);
+      if (left > 0) setCooldown(left);
+      else window.localStorage.removeItem(COOLDOWN_STORAGE);
+    } catch {
+      /* storage may be blocked */
+    }
+  }, []);
+
+  useEffect(() => {
     if (!busy) return;
     const timer = window.setInterval(() => {
       setElapsed((Date.now() - startedRef.current) / 1000);
@@ -72,7 +93,13 @@ export default function Studio() {
 
   useEffect(() => {
     if (cooldown <= 0) return;
-    const timer = window.setTimeout(() => setCooldown((value) => Math.max(0, value - 1)), 1000);
+    const timer = window.setTimeout(() => {
+      setCooldown((value) => {
+        const next = Math.max(0, value - 1);
+        if (next === 0) clearStoredCooldown();
+        return next;
+      });
+    }, 1000);
     return () => window.clearTimeout(timer);
   }, [cooldown]);
 
@@ -87,6 +114,7 @@ export default function Studio() {
       /* ignore */
     }
     setCooldown(0);
+    clearStoredCooldown();
     setFailure((current) => (current?.code === "free_limit" || current?.code === "bad_key" ? null : current));
     setKeyOpen(false);
   };
@@ -94,6 +122,7 @@ export default function Studio() {
   const removeKey = () => {
     setApiKey("");
     setCooldown(0);
+    clearStoredCooldown();
     setFailure((current) => (current?.code === "bad_key" ? null : current));
     try {
       window.localStorage.removeItem(KEY_STORAGE);
@@ -176,7 +205,17 @@ export default function Studio() {
               } else if (event === "error") {
                 const info = data as RenderFailure;
                 setFailure(info);
-                if (info.retryAfter) setCooldown(info.retryAfter);
+                if (info.retryAfter) {
+                  setCooldown(info.retryAfter);
+                  try {
+                    window.localStorage.setItem(
+                      COOLDOWN_STORAGE,
+                      JSON.stringify({ until: Date.now() + info.retryAfter * 1000 }),
+                    );
+                  } catch {
+                    /* storage may be blocked */
+                  }
+                }
               }
             },
           },
