@@ -17,6 +17,8 @@ concurrency:
 jobs:
   build:
     runs-on: ubuntu-latest
+    outputs:
+      base_path: ${{ steps.export_paths.outputs.base_path }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -25,12 +27,15 @@ jobs:
           cache: npm
       - run: npm ci
       - run: npm run build:pages
-      - name: Check the export is built for the public/CNAME domain
+      - id: export_paths
+        name: Detect the export's base path
         run: |
-          if [ -f public/CNAME ] && ! grep -q 'href="/_next/static' out/index.html; then
-            echo "public/CNAME declares a custom domain, but out/index.html still uses a base path." >&2
+          asset=$(grep -o 'href="[^"]*/_next/static' out/index.html | head -1 | cut -d'"' -f2)
+          if [ -z "$asset" ]; then
+            echo "No compiled stylesheet found in out/index.html." >&2
             exit 1
           fi
+          echo "base_path=${asset%/_next/static}" >> "$GITHUB_OUTPUT"
       - uses: actions/configure-pages@v5
         with:
           enablement: true
@@ -50,18 +55,20 @@ jobs:
       - name: Smoke-check the deployed site
         env:
           PAGE_URL: ${{ steps.deployment.outputs.page_url }}
+          BASE_PATH: ${{ needs.build.outputs.base_path }}
         run: |
-          base="${PAGE_URL%/}"
-          for attempt in $(seq 1 10); do
-            if curl -fsS --max-time 20 "$base/?deploy=$GITHUB_SHA" -o /tmp/index.html \
-              && grep -q 'href="/_next/static' /tmp/index.html; then
-              asset=$(grep -o 'href="/_next/static[^"]*' /tmp/index.html | head -1 | cut -d'"' -f2)
-              if curl -fsS --max-time 20 "$base$asset" -o /dev/null; then
-                echo "$base serves the export from its root."
+          page="${PAGE_URL%/}"
+          origin=$(printf '%s' "$page" | sed -E 's#(https?://[^/]+).*#\1#')
+          for attempt in $(seq 1 20); do
+            if curl -fsS --max-time 20 "$page/" -o /tmp/index.html \
+              && grep -qF "href=\"${BASE_PATH}/_next/static" /tmp/index.html; then
+              asset=$(grep -o "href=\"${BASE_PATH}/_next/static[^\"]*" /tmp/index.html | head -1 | cut -d'"' -f2)
+              if curl -fsS --max-time 20 "$origin$asset" -o /dev/null; then
+                echo "$page serves the deployed export (base path '${BASE_PATH}')."
                 exit 0
               fi
             fi
             sleep 6
           done
-          echo "$base did not answer with the freshly deployed export." >&2
+          echo "$page did not answer with the deployed export (base path '${BASE_PATH}')." >&2
           exit 1

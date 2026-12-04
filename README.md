@@ -29,7 +29,8 @@ npm run build:pages  # output: out/
 
 The base path is derived from the repository name, or set `PAGES_BASE_PATH` to override it.
 When `public/CNAME` names a custom domain the export is built for that domain's root
-instead; a build that disagrees with the file fails the workflow before upload.
+instead. The workflow records the export's own base path and then checks the deployed
+site actually serves those assets.
 
 ### Custom domain
 
