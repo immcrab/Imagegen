@@ -2,7 +2,7 @@
 
 An AI image studio: type a prompt and watch the frame develop, or drop in a photo and describe an edit.
 
-**Live site: https://gen.owenis.me/** (the [github.io project page](https://immcrab.github.io/Imagegen/) redirects here)
+**Live site: https://gen.owenis.me/** (the [github.io project page](https://immcrab.github.io/Imagegen/) serves the same build)
 
 ## How it works
 
